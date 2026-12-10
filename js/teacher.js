@@ -37,17 +37,17 @@ function read(){
 }
 function addQ(){read();ED.questions.push(blankQ());form()}
 function delQ(n){read();if(ED.questions.length<2)return toast('Minimal 1 soal');ED.questions.splice(n,1);form()}
-function imp(){
- read();const t=$('#imp').value.trim();if(!t)return toast('Tempel teks soal terlebih dulu');
- const qs=ED.questions.filter(q=>q.q.trim()||q.opts.some(x=>x.trim()));let n=0;
- t.split(/\n\s*\n/).forEach(b=>{const o=['','','',''],q=[];let ans=0,exp='',w=1,m;
-  b.split('\n').map(s=>s.trim()).filter(Boolean).forEach(l=>{
-   if(m=l.match(/^([A-D])[.)]\s*(.+)/i))o['ABCD'.indexOf(m[1].toUpperCase())]=m[2];
-   else if(m=l.match(/^jawaban\s*:\s*([A-D])/i))ans='ABCD'.indexOf(m[1].toUpperCase());
-   else if(m=l.match(/^pembahasan\s*:\s*(.+)/i))exp=m[1];
-   else if(m=l.match(/^bobot\s*:\s*([\d.]+)/i))w=+m[1]||1;else q.push(l)});
-  if(q.length){qs.push({q:q.join(' '),opts:o,ans,exp,w});n++}});
- ED.questions=qs.length?qs:[blankQ()];form();toast(n+' soal diimpor');
+function addParsed(t){
+ read();const{qs,miss}=parseQs(t);
+ if(!qs.length)return toast('Tidak ada soal yang terbaca. Periksa format penulisan soal.');
+ ED.questions=ED.questions.filter(q=>q.q.trim()||q.opts.some(x=>x.trim())).concat(qs);form();
+ toast(qs.length+' soal diimpor'+(miss?`, ${miss} soal belum punya kunci jawaban (cek bulatan jawaban benar)`:''));
+}
+function imp(){const t=$('#imp').value.trim();if(!t)return toast('Tempel teks soal terlebih dulu');addParsed(t)}
+async function impDocx(inp){
+ const f=inp.files[0];if(!f)return;let t;
+ try{t=await docxText(f)}catch(e){inp.value='';return toast('File tidak bisa dibaca. Gunakan format .docx (bukan .doc)')}
+ inp.value='';addParsed(t);
 }
 function form(){
  $('#main').dataset.still=1;
@@ -57,7 +57,7 @@ function form(){
  <label class="f">Token akses (kosongkan jika tidak perlu)<input id="tk" value="${esc(ED.token)}"></label><label class="f">Batas pindah tab (0 = tanpa batas)<input id="mw" type="number" min="0" value="${ED.maxWarn}"></label>
  <label class="f">Dibuka pada<input id="op" type="datetime-local" value="${loc(ED.open)}"></label><label class="f">Ditutup pada<input id="cl" type="datetime-local" value="${loc(ED.close)}"></label>
  <label><input id="sh" type="checkbox" ${ED.shuffle?'checked':''}> Acak urutan soal</label><label><input id="rv" type="checkbox" ${ED.review!==false?'checked':''}> Tampilkan pembahasan ke siswa</label></div></div>
- <div class="card"><b>Impor soal dari teks</b><p class="mu">Pisahkan tiap soal dengan baris kosong. Isi: pertanyaan, pilihan A. sampai D., lalu "Jawaban: B", "Bobot: 2" (bawaan 1), dan "Pembahasan: ..." (opsional).</p><textarea id="imp" placeholder="Apa ibu kota Indonesia?&#10;A. Bandung&#10;B. Jakarta&#10;C. Medan&#10;D. Surabaya&#10;Jawaban: B&#10;Pembahasan: Jakarta adalah ibu kota saat ini."></textarea><button class="btn ghost" onclick="imp()">Impor soal</button></div>`+
+ <div class="card"><b>Impor soal dari Word atau teks</b><p class="mu">Tiap soal berisi pertanyaan, pilihan A sampai D, lalu "Jawaban: B". Baris "Bobot: 2" dan "Pembahasan: ..." bersifat opsional. Nomor di depan pertanyaan boleh ada.</p><div class="row" style="justify-content:flex-start;margin:0 0 10px"><label class="btn sm" style="cursor:pointer">Pilih file Word (.docx)<input type="file" accept=".docx" hidden onchange="impDocx(this)"></label><a class="btn ghost sm" href="contoh/template-soal.docx" download>Unduh template Word</a></div><textarea id="imp" placeholder="Apa ibu kota Indonesia?&#10;A. Bandung&#10;B. Jakarta&#10;C. Medan&#10;D. Surabaya&#10;Jawaban: B&#10;Pembahasan: Jakarta adalah ibu kota saat ini."></textarea><button class="btn ghost" onclick="imp()">Impor soal</button></div>`+
  ED.questions.map((q,n)=>`<div class="card qb"><div class="row" style="margin:0 0 8px"><b>Soal ${n+1}</b><label class="f" style="grid-auto-flow:column;align-items:center">Bobot<input class="bw" type="number" min="0.5" step="0.5" value="${q.w??1}" style="width:84px"></label><button class="btn ghost sm del" onclick="delQ(${n})">Hapus soal</button></div><textarea placeholder="Tulis pertanyaan">${esc(q.q)}</textarea>
  ${q.opts.map((o,i)=>`<div class="orow"><input type="radio" name="r${n}" value="${i}" ${q.ans===i?'checked':''} title="Jawaban benar"><input class="oi" placeholder="Pilihan ${'ABCD'[i]}" value="${esc(o)}"></div>`).join('')}<input class="ex" placeholder="Pembahasan (opsional)" value="${esc(q.exp||'')}"><p class="mu">Pilih bulatan di samping jawaban yang benar.</p></div>`).join('')+
  `<p class="mu">Total bobot: ${ED.questions.reduce((a,q)=>a+(q.w??1),0)}. Nilai akhir = poin yang diperoleh dibagi total bobot, dikali 100.</p><div class="row"><button class="btn ghost" onclick="addQ()">Tambah soal</button><span><button class="btn ghost" onclick="view()">Batal</button> <button class="btn" onclick="save()">Simpan ujian</button></span></div>`;
